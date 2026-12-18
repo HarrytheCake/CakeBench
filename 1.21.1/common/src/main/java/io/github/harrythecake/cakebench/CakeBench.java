@@ -71,12 +71,26 @@ public final class CakeBench {
 		if (!Files.exists(file)) {
 			return;
 		}
+		Plan parsed;
 		try {
-			plan = BenchStats.GSON.fromJson(Files.readString(file), Plan.class);
+			parsed = BenchStats.GSON.fromJson(Files.readString(file), Plan.class);
 		} catch (Exception e) {
 			LOG.error("Could not read {}", file, e);
 			return;
 		}
+		if (parsed == null) { // an empty or "null" plan.json: Gson returns null instead of throwing
+			LOG.error("Ignoring {}: it is empty", file);
+			return;
+		}
+		String problem = parsed.problem();
+		if (problem != null) {
+			LOG.error("Ignoring {}: {}", file, problem);
+			return;
+		}
+		if (parsed.notes == null) {
+			parsed.notes = Map.of();
+		}
+		plan = parsed;
 		LOG.info("CakeBench plan '{}': {} scenes", plan.run, plan.scenes.size());
 		if (plan.gpuTimers) {
 			GpuTimer.enable(plan.gpuTimerDepth);
@@ -99,10 +113,26 @@ public final class CakeBench {
 		SelfTest.onJoin();
 	}
 
-	/** The client has left a world or server: a running recording is saved. */
+	/**
+	 * The client has left a world or server: a running recording is saved, and a running plan is aborted. Without
+	 * the abort the plan would stay mid-scene across the disconnect (GPU timers still recording, /cakebench start
+	 * blocked) and then carry on in whatever world is joined next, teleporting there and writing that world's
+	 * frames into the old run's results.
+	 */
 	public static void onDisconnect(Minecraft client) {
 		if (Play.recording()) {
 			Play.stop(client);
+		}
+		if (planActive()) {
+			LOG.warn("CakeBench plan '{}' aborted: disconnected during {}", plan.run, phase);
+			if (phase == Phase.MEASURE && plan.spark) {
+				clientCommand("sparkc profiler cancel");
+			}
+			GpuTimer.stop();
+			phase = Phase.DONE;
+			frameCount = 0;
+			sparkSaved = null;
+			connecting = false;
 		}
 	}
 
