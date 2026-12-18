@@ -6,6 +6,8 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BenchStatsTest {
@@ -36,6 +38,18 @@ class BenchStatsTest {
 	}
 
 	@Test
+	void statsOfNoFramesAreZero() {
+		// /cakebench start followed by stop before the first frame: used to throw ArrayIndexOutOfBoundsException
+		Map<String, Object> r = BenchStats.stats(new float[0], 0.0);
+		assertEquals(0, r.get("frames"));
+		assertEquals(0.0, r.get("avgFps"));
+		assertEquals(0.0, r.get("onePercentLowFps"));
+		assertEquals(0.0, r.get("medianFrameMs"));
+		assertEquals(0.0, r.get("maxFrameMs"));
+		assertEquals(0.0, r.get("meanFrameMs"));
+	}
+
+	@Test
 	void csvHasAHeaderAndOneLinePerFrame() {
 		String csv = BenchStats.csv(new float[] {16.6667f, 8f});
 		String[] lines = csv.split("\\R");
@@ -58,6 +72,22 @@ class BenchStatsTest {
 		assertEquals(30, p.measureSeconds);
 		assertEquals(BenchStats.GPU_TIMER_DEPTH, p.gpuTimerDepth);
 		assertEquals(new Plan.Scene("town", 1.5, 64, -3, 90, 10), p.scenes.get(0));
+	}
+
+	@Test
+	void planProblemsAreReported() {
+		// an explicit JSON null overwrites the field default; each of these used to crash or write astray
+		assertNotNull(BenchStats.GSON.fromJson("{\"scenes\": null}", Plan.class).problem());
+		assertNotNull(BenchStats.GSON.fromJson("{\"run\": null}", Plan.class).problem());
+		assertNotNull(BenchStats.GSON.fromJson("{\"out\": null}", Plan.class).problem());
+		assertNotNull(BenchStats.GSON.fromJson("{\"scenes\": [null]}", Plan.class).problem());
+		assertNotNull(BenchStats.GSON.fromJson(
+				"{\"scenes\": [{\"name\": \"../escaped\"}]}", Plan.class).problem());
+		assertNotNull(BenchStats.GSON.fromJson(
+				"{\"scenes\": [{\"name\": \"town\"}, {\"name\": \"town\"}]}", Plan.class).problem());
+		assertNull(BenchStats.GSON.fromJson(
+				"{\"scenes\": [{\"name\": \"town\"}, {\"name\": \"cave\"}]}", Plan.class).problem());
+		assertNull(new Plan().problem());
 	}
 
 	@Test

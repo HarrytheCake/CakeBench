@@ -130,12 +130,17 @@ public final class GpuTimer implements ProfilerFiller {
 	 * counts. Waits for the frames still in flight (this runs between scenes); the frame in progress is discarded.
 	 */
 	static Map<String, Object> stop() {
-		if (instance == null || !supported) {
+		if (instance == null) {
+			return null;
+		}
+		// clear these even when the driver check hasn't run yet (!checked): start() sets recording in that
+		// state too, and leaving it set would keep the timers counting on every frame after wrap()
+		instance.recording = false;
+		instance.inFrame = false;
+		if (!supported) {
 			return null;
 		}
 		GpuTimer t = instance;
-		t.recording = false;
-		t.inFrame = false;
 		for (int k = 0; k < RING; k++) {
 			int s = (t.oldest + k) % RING;
 			if (t.pending[s]) {

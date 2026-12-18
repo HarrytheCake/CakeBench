@@ -26,7 +26,7 @@ public final class BenchStats {
 		for (float v : f) {
 			sum += v;
 		}
-		int worst = Math.max(1, sorted.length / 100);
+		int worst = Math.min(sorted.length, Math.max(1, sorted.length / 100)); // 0 when there are no frames
 		double worstSum = 0;
 		for (int i = sorted.length - worst; i < sorted.length; i++) {
 			worstSum += sorted[i];
@@ -38,8 +38,8 @@ public final class BenchStats {
 			}
 		}
 		r.put("frames", f.length);
-		r.put("avgFps", round(f.length / seconds));
-		r.put("onePercentLowFps", round(1000 / (worstSum / worst)));
+		r.put("avgFps", f.length == 0 ? 0.0 : round(f.length / seconds));
+		r.put("onePercentLowFps", worst == 0 ? 0.0 : round(1000 / (worstSum / worst)));
 		r.put("medianFrameMs", round(sorted.length == 0 ? 0 : sorted[sorted.length / 2]));
 		r.put("maxFrameMs", round(sorted.length == 0 ? 0 : sorted[sorted.length - 1]));
 		r.put("framesOver100ms", over100);
